@@ -1,0 +1,43 @@
+[
+  {
+    "manual_id": "kirloskar-1hp",
+    "brand": "Kirloskar",
+    "model": "KDS-114+ Monoblock (1 HP)",
+    "category": "Water Pump",
+    "aliases": [
+      "kirloskar pump",
+      "kirloskar 1hp",
+      "पानी की मोटर",
+      "पानी का पंप",
+      "monoblock pump",
+      "water motor",
+      "tullu pump",
+      "paani ka motor"
+    ]
+  },
+  {
+    "manual_id": "bajaj-cooler",
+    "brand": "Bajaj",
+    "model": "PX 97 Torque (36L)",
+    "category": "Air Cooler",
+    "aliases": [
+      "bajaj cooler",
+      "air cooler",
+      "कमरे का कूलर",
+      "कूलर",
+      "desert cooler"
+    ]
+  },
+  {
+    "manual_id": "crompton-mixer",
+    "brand": "Crompton",
+    "model": "Ameo 750W",
+    "category": "Mixer Grinder",
+    "aliases": [
+      "crompton mixer",
+      "mixer grinder",
+      "मिक्सी",
+      "मिक्सर ग्राइंडर"
+    ]
+  }
+]

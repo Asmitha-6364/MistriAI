@@ -1,0 +1,307 @@
+{
+  "model_info": {
+    "brand": "Kirloskar",
+    "model": "KDS-114+ Monoblock (1 HP)",
+    "category": "Centrifugal Water Pump",
+    "specs": {
+      "power": "0.75 kW (1.0 HP)",
+      "supply": "220V +/- 6%, 50Hz, Single Phase AC",
+      "pipe_size": "25 x 25 mm (1 x 1 inch)",
+      "head_range": "6 to 24 meters",
+      "flow_rate": "up to 3300 LPH",
+      "capacitor_rating": "25 microfarad (uF), 440V AC"
+    }
+  },
+  "parts": [
+    {
+      "name": "Run Capacitor",
+      "local_aliases": ["कंडेंसर", "छोटा सिलेंडर", "कैपेसिटर"],
+      "page": 8,
+      "description": "Cylindrical white/metallic unit mounted inside top terminal box, provides starting and running torque to single phase motor."
+    },
+    {
+      "name": "Impeller",
+      "local_aliases": ["पंखा", "चकरी", "इम्पेलर"],
+      "page": 11,
+      "description": "Bronze rotating vane inside cast iron pump casing that centrifugalizes water."
+    },
+    {
+      "name": "Priming Plug",
+      "local_aliases": ["प्राइमिंग ढक्कन", "पानी डालने वाला नट", "प्राइमिंग प्लग"],
+      "page": 12,
+      "description": "Hexagonal brass or iron bolt at the highest point of pump casing with rubber sealing ring."
+    },
+    {
+      "name": "Foot Valve with Strainer",
+      "local_aliases": ["फुट वाल्व", "नीचे का ढक्कन", "चेक वाल्व"],
+      "page": 14,
+      "description": "Non-return one-way flap valve immersed at bottom end of suction pipe in underground tank or sump."
+    },
+    {
+      "name": "Cooling Fan and Cowl",
+      "local_aliases": ["पीछे की जाली", "कूलिंग फैन", "पंखा"],
+      "page": 9,
+      "description": "Plastic fan mounted on rear motor shaft covered with protective metal cowl mesh."
+    },
+    {
+      "name": "Terminal Box / Motor Stator",
+      "local_aliases": ["तार का बक्सा", "कॉइल", "मोटर वाइंडिंग"],
+      "page": 6,
+      "description": "Sealed electrical compartment housing copper windings and supply connections."
+    }
+  ],
+  "troubleshooting": [
+    {
+      "symptom": "Motor hums loudly but shaft does not rotate",
+      "possible_causes": [
+        "Capacitor weakened or blown",
+        "Impeller jammed by sand, silt, or rust after dry period",
+        "Bearing seized"
+      ],
+      "fixes": [
+        "Inspect and replace 25uF capacitor",
+        "Rotate shaft manually through rear fan cowl to free jammed impeller",
+        "Call technician if bearings are seized"
+      ],
+      "procedure_ids": ["pump-1hp_proc_02", "pump-1hp_proc_03"],
+      "page": 16,
+      "hazard": "electric_shock"
+    },
+    {
+      "symptom": "Motor runs at full speed but pump delivers no water or weak trickle",
+      "possible_causes": [
+        "Pump casing and suction pipe not primed (air lock)",
+        "Foot valve leaking or stuck open",
+        "Suction line strainer clogged with mud, weed or plastic",
+        "Water level in well dropped below suction depth"
+      ],
+      "fixes": [
+        "Prime pump casing completely with water until overflowing",
+        "Inspect, clean, and reseat foot valve in sump"
+      ],
+      "procedure_ids": ["pump-1hp_proc_01", "pump-1hp_proc_04"],
+      "page": 17,
+      "hazard": "none"
+    },
+    {
+      "symptom": "Motor overheats rapidly and thermal overload switch trips",
+      "possible_causes": [
+        "Running dry without water cooling mechanical seal",
+        "Rear cooling fan guard obstructed with debris",
+        "Severe voltage drop (below 180V)"
+      ],
+      "fixes": [
+        "Switch off immediately, check water availability in source",
+        "Clear cooling fan cowl mesh"
+      ],
+      "procedure_ids": ["pump-1hp_proc_01"],
+      "page": 18,
+      "hazard": "hot_surfaces"
+    },
+    {
+      "symptom": "Smoke, burning smell, or electrical sparking from motor casing",
+      "possible_causes": [
+        "Stator winding burnout",
+        "Water ingress into terminal connection box",
+        "Insulation failure"
+      ],
+      "fixes": [
+        "Immediately disconnect mains supply. Do NOT touch bare motor. Refer immediately to qualified electrician or rewind shop."
+      ],
+      "procedure_ids": [],
+      "page": 19,
+      "hazard": "electric_shock"
+    }
+  ],
+  "procedures": [
+    {
+      "id": "pump-1hp_proc_01",
+      "title": "Priming the pump casing and suction pipe",
+      "tools": ["Spanner or wrench", "Jug of clean water"],
+      "difficulty": "easy",
+      "est_minutes": 10,
+      "hazard": "none",
+      "source_pages": [12, 13],
+      "steps": [
+        {
+          "n": 1,
+          "text": "Switch off the pump power switch at the wall socket and verify the motor has completely stopped.",
+          "page": 12,
+          "figure": null
+        },
+        {
+          "n": 2,
+          "text": "Using an open spanner, unscrew the priming plug bolt on top of the pump casing counter-clockwise and keep the rubber washer safe.",
+          "page": 12,
+          "figure": "fig_4_1"
+        },
+        {
+          "n": 3,
+          "text": "Slowly pour clean fresh water into the priming opening until water level rises to the brim and bubbles stop escaping.",
+          "page": 13,
+          "figure": "fig_4_2"
+        },
+        {
+          "n": 4,
+          "text": "Re-fit the priming plug with its rubber washer and tighten firmly with the spanner so no air enters.",
+          "page": 13,
+          "figure": null
+        },
+        {
+          "n": 5,
+          "text": "Turn the power switch on and verify if continuous water flow begins through the delivery pipe within 60 seconds.",
+          "page": 13,
+          "figure": null
+        }
+      ]
+    },
+    {
+      "id": "pump-1hp_proc_02",
+      "title": "Manually freeing jammed pump impeller",
+      "tools": ["Flat-blade screwdriver"],
+      "difficulty": "easy",
+      "est_minutes": 10,
+      "hazard": "moving_parts",
+      "source_pages": [10, 11],
+      "steps": [
+        {
+          "n": 1,
+          "text": "MANDATORY SAFETY: Unplug the pump from the electrical mains socket before touching the motor fan or shaft.",
+          "page": 10,
+          "figure": null
+        },
+        {
+          "n": 2,
+          "text": "Locate the slotted end of the motor shaft visible through the center of the rear black plastic fan cowl.",
+          "page": 10,
+          "figure": "fig_3_1"
+        },
+        {
+          "n": 3,
+          "text": "Insert the flat screwdriver into the shaft slot (or gently turn fan blades) and rotate clockwise and anticlockwise until shaft spins freely with finger effort.",
+          "page": 11,
+          "figure": "fig_3_2"
+        },
+        {
+          "n": 4,
+          "text": "Remove the screwdriver, ensure hands are clear, reconnect electrical power, and briefly test the motor.",
+          "page": 11,
+          "figure": null
+        }
+      ]
+    },
+    {
+      "id": "pump-1hp_proc_03",
+      "title": "Inspecting and replacing run capacitor",
+      "tools": ["Insulated Philips screwdriver", "25 microfarad (uF) replacement capacitor"],
+      "difficulty": "medium",
+      "est_minutes": 15,
+      "hazard": "electric_shock",
+      "source_pages": [8, 9],
+      "steps": [
+        {
+          "n": 1,
+          "text": "MANDATORY SAFETY: Turn off the main circuit breaker and remove the pump plug from the electrical socket.",
+          "page": 8,
+          "figure": null
+        },
+        {
+          "n": 2,
+          "text": "Unscrew the two screws on the capacitor cover at the top of the motor and remove the cover.",
+          "page": 8,
+          "figure": "fig_2_1"
+        },
+        {
+          "n": 3,
+          "text": "ELECTRICAL SAFETY: Discharge stored charge by bridging the two capacitor terminals together with the insulated metal shank of a screwdriver. Do not touch metal blade with bare hands.",
+          "page": 8,
+          "figure": "fig_2_2"
+        },
+        {
+          "n": 4,
+          "text": "Disconnect the two spade terminal wires from the old capacitor, slide out the old unit, and slide the new 25uF capacitor in.",
+          "page": 9,
+          "figure": null
+        },
+        {
+          "n": 5,
+          "text": "Reconnect the two spade leads firmly, replace the plastic cover, and tighten both screws before turning on power.",
+          "page": 9,
+          "figure": null
+        }
+      ]
+    },
+    {
+      "id": "pump-1hp_proc_04",
+      "title": "Cleaning foot valve and strainer",
+      "tools": ["Pliers or wrench", "Clean bucket with water and brush"],
+      "difficulty": "medium",
+      "est_minutes": 20,
+      "hazard": "none",
+      "source_pages": [14, 15],
+      "steps": [
+        {
+          "n": 1,
+          "text": "Switch off pump power at the main switch.",
+          "page": 14,
+          "figure": null
+        },
+        {
+          "n": 2,
+          "text": "Gently haul up the suction pipe from the underground tank or sump.",
+          "page": 14,
+          "figure": null
+        },
+        {
+          "n": 3,
+          "text": "Inspect the perforated strainer basket at the bottom end and remove all leaves, plastic, silt, or algae.",
+          "page": 15,
+          "figure": "fig_5_1"
+        },
+        {
+          "n": 4,
+          "text": "Push the internal rubber/brass check flap with your finger to verify it springs back and seals tight.",
+          "page": 15,
+          "figure": null
+        },
+        {
+          "n": 5,
+          "text": "Submerge the suction pipe back, keeping the valve at least 30 cm above the bottom sludge, and re-prime the pump.",
+          "page": 15,
+          "figure": null
+        }
+      ]
+    }
+  ],
+  "warnings": [
+    {
+      "text": "MANDATORY: Always disconnect electricity before opening terminal box, touching capacitor, or rotating fan.",
+      "hazard": "electric_shock",
+      "applies_to": ["pump-1hp_proc_02", "pump-1hp_proc_03"],
+      "page": 5
+    },
+    {
+      "text": "WARNING: Touching a charged capacitor can deliver a dangerous high voltage electrical shock. Discharge with an insulated tool.",
+      "hazard": "electric_shock",
+      "applies_to": ["pump-1hp_proc_03"],
+      "page": 8
+    },
+    {
+      "text": "CAUTION: Never operate the pump dry without water in casing; mechanical carbon seal will overheat and ruin within 2 minutes.",
+      "hazard": "hot_surfaces",
+      "applies_to": ["pump-1hp_proc_01"],
+      "page": 7
+    },
+    {
+      "text": "FORBIDDEN: Opening sealed stator motor windings or testing internal motor coils on live 220V power is strictly forbidden. Escalate to qualified motor rewind technician.",
+      "hazard": "electric_shock",
+      "applies_to": [],
+      "page": 6
+    }
+  ],
+  "uncovered_topics": [
+    "Motor rewinding internal coils",
+    "Deep borewell submersible motor extraction",
+    "High voltage 3-phase industrial pumps"
+  ]
+}

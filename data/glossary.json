@@ -1,0 +1,32 @@
+{
+  "capacitor": {
+    "hi-IN": ["कंडेंसर", "छोटा सिलेंडर", "कैपेसिटर"],
+    "ta-IN": ["மின்தேக்கி", "கண்டென்சர்"],
+    "en-IN": ["capacitor", "condenser"]
+  },
+  "impeller": {
+    "hi-IN": ["पंखा", "चकरी", "इम्पेलर"],
+    "ta-IN": ["சுழலி", "இம்பெல்லர்"],
+    "en-IN": ["impeller", "pump fan", "rotor"]
+  },
+  "priming": {
+    "hi-IN": ["पानी भरना", "प्राइमिंग करना", "हवा निकालना"],
+    "ta-IN": ["தண்ணீர் நிரப்புதல்"],
+    "en-IN": ["priming", "filling casing with water", "bleeding air"]
+  },
+  "priming_plug": {
+    "hi-IN": ["प्राइमिंग ढक्कन", "पानी डालने वाला नट", "प्राइमिंग बोल्ट"],
+    "ta-IN": ["பிரைமிங் நட்டு"],
+    "en-IN": ["priming plug", "filler nut"]
+  },
+  "foot_valve": {
+    "hi-IN": ["फुट वाल्व", "नीचे का ढक्कन", "चेक वाल्व", "जालीदार वाल्व"],
+    "ta-IN": ["அடி வால்வு"],
+    "en-IN": ["foot valve", "bottom check valve", "strainer valve"]
+  },
+  "terminal_box": {
+    "hi-IN": ["तार का बक्सा", "कनेक्शन बॉक्स", "बिजली का बॉक्स"],
+    "ta-IN": ["இணைப்பு பெட்டி"],
+    "en-IN": ["terminal box", "wiring box"]
+  }
+}
