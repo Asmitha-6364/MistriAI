@@ -77,6 +77,25 @@ class MistriAssistant:
             self._client = get_sarvam_client()
         return self._client
 
+    def __getstate__(self):
+        state = self.__dict__.copy()
+        state["_client"] = None
+        return state
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        self._client = None
+
+    def __deepcopy__(self, memo):
+        copied = self.__class__(
+            language=self.language,
+            register=self.register,
+            save_audio_files=self.save_audio_files,
+        )
+        memo[id(self)] = copied
+        copied.load_state(self.to_state())
+        return copied
+
     def reset(self):
         self.state = "idle"
         self.manual_id: Optional[str] = None
