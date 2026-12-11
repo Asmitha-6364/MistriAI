@@ -8,12 +8,30 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
 sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8")
 
 from mistri.orchestrator import MistriAssistant
-from mistri.voice import transcribe_audio
+from mistri.voice import transcribe_audio, synthesize_speech
 
 # Initialize assistant instance
-assistant = MistriAssistant(language="hi-IN", register="colloquial village-style Hindi")
+assistant = MistriAssistant(language="en-IN", register="colloquial village-style")
 
-INITIAL_MESSAGE = [{"role": "assistant", "content": "नमस्ते! मैं मिस्त्री हूँ। आपकी कौन सी मशीन में क्या परेशानी आ रही है?"}]
+WELCOME_MESSAGES = {
+    "en-IN": "Hello! I am Mistri. Which machine or appliance is having an issue?",
+    "te-IN": "నమస్కారం! నేను మిస్త్రీని. మీ ఏ మెషీన్ లేదా పరికరంలో సమస్య ఉందో చెప్పండి.",
+    "hi-IN": "नमस्ते! मैं मिस्त्री हूँ। आपकी कौन सी मशीन में क्या परेशानी आ रही है?",
+    "ta-IN": "வணக்கம்! நான் மிஸ்திரி. உங்கள் எந்த இயந்திரத்தில் பிரச்சனை உள்ளது என்று சொல்லுங்கள்."
+}
+
+def get_welcome_history(lang):
+    msg = WELCOME_MESSAGES.get(lang, WELCOME_MESSAGES["en-IN"])
+    return [{"role": "assistant", "content": msg}]
+
+def on_language_change(lang):
+    global assistant
+    assistant.language = lang
+    assistant.reset()
+    msg = WELCOME_MESSAGES.get(lang, WELCOME_MESSAGES["en-IN"])
+    audio_path, _ = synthesize_speech(msg, language_code=lang)
+    status = f"Language: {lang} | Machine Catalog: kirloskar-1hp, bajaj-cooler, crompton-mixer"
+    return [{"role": "assistant", "content": msg}], str(audio_path), status
 
 def process_interaction(text_input, audio_input, lang_choice, register_choice, chat_history):
     global assistant
@@ -38,7 +56,7 @@ def process_interaction(text_input, audio_input, lang_choice, register_choice, c
         user_text = text_input.strip()
 
     if not user_text:
-        return "", None, chat_history, None, "कृपया कुछ बोलें या लिखें।"
+        return "", None, chat_history, None, "Please enter or speak your message."
 
     # Call Mistri turn handler
     res = assistant.handle_turn(user_text)
@@ -52,96 +70,103 @@ def process_interaction(text_input, audio_input, lang_choice, register_choice, c
     # Format assistant reply for chat display
     display_reply = spoken
     if warning:
-        display_reply = f"⚠️ **सुरक्षा चेतावनी (SAFETY WARNING):** {warning}\n\n" + display_reply
+        display_reply = f"⚠️ **SAFETY WARNING / భద్రతా హెచ్చరిక / பாதுகாப்பு எச்சரிக்கை:**\n{warning}\n\n" + display_reply
     if state == "procedure_steps":
         step_no = res.get("step_number")
         total = res.get("total_steps")
         title = res.get("procedure_title")
         hazard = res.get("hazard", "none")
-        display_reply = f"🔧 **{title}** (स्टेप {step_no}/{total}) [खतरा: {hazard}]\n\n" + display_reply
+        display_reply = f"🔧 **{title}** (Step {step_no}/{total}) [Hazard: {hazard}]\n\n" + display_reply
     if mechanic_note:
-        display_reply += f"\n\n📋 **मैकेनिक के लिए पर्ची (HANDOVER NOTE):**\n```\n{mechanic_note}\n```"
+        display_reply += f"\n\n📋 **MECHANIC HANDOVER NOTE:**\n```\n{mechanic_note}\n```"
 
     # Append to history in messages format
     chat_history = list(chat_history) if chat_history else []
     chat_history.append({"role": "user", "content": user_text})
     chat_history.append({"role": "assistant", "content": display_reply})
 
-    status_str = f"स्थिति: {state} | मशीन: {assistant.manual_id or 'खोज जारी'}"
+    status_str = f"State: {state} | Machine: {assistant.manual_id or 'Searching'} | Lang: {assistant.language}"
     if assistant.active_procedure:
-        status_str += f" | प्रक्रिया: {assistant.active_procedure.get('title')}"
+        status_str += f" | Proc: {assistant.active_procedure.get('title')}"
 
     return "", None, chat_history, audio_file, status_str
 
 def quick_action(action_text, chat_history):
     return process_interaction(action_text, None, assistant.language, assistant.register, chat_history)
 
-def reset_assistant():
+def reset_assistant(lang):
     global assistant
     assistant.reset()
-    return INITIAL_MESSAGE, None, "स्थिति: तैयार | मशीन: kirloskar-1hp (उपलब्ध)"
+    assistant.language = lang
+    return on_language_change(lang)
 
 custom_css = """
-.gradio-container { max-width: 900px !important; margin: auto !important; }
+.gradio-container { max-width: 960px !important; margin: auto !important; }
 .header-box { text-align: center; margin-bottom: 20px; }
 """
 
-with gr.Blocks(title="Mistri - Indian Language Repair Assistant") as demo:
+with gr.Blocks(title="Mistri - Multilingual Repair Assistant") as demo:
     gr.Markdown(
         """
-        # 🛠️ Mistri - Indian Language Machine Repair Assistant
-        ### Powered by Sarvam AI (`sarvam-105b`, `bulbul:v4-flash`, `saaras:v4`)
-        *Ground-level diagnostic and repair assistant designed for low-literacy users in colloquial Indian languages.*
+        # 🛠️ Mistri - Multilingual Indian Machine Repair Assistant
+        ### Supported Languages: **English**, **తెలుగు (Telugu)**, **हिन्दी (Hindi)**, **தமிழ் (Tamil)**
+        *Powered by Sarvam AI: `sarvam-105b` (Reasoning), `bulbul:v4-flash` (Voice), `saaras:v4` (Speech Recognition)*
         """
     )
     
     with gr.Row():
         lang_dropdown = gr.Dropdown(
             choices=[
-                ("Hindi (हिन्दी)", "hi-IN"),
                 ("English (Indian)", "en-IN"),
-                ("Tamil (தமிழ்)", "ta-IN"),
                 ("Telugu (తెలుగు)", "te-IN"),
-                ("Bengali (বাংলা)", "bn-IN")
+                ("Hindi (हिन्दी)", "hi-IN"),
+                ("Tamil (தமிழ்)", "ta-IN")
             ],
-            value="hi-IN",
-            label="भाषा / Language"
+            value="en-IN",
+            label="🌐 Language / భాష / மொழி / भाषा"
         )
         register_input = gr.Dropdown(
             choices=[
-                ("Village Colloquial (देहाती / बोलचाल)", "colloquial village-style"),
-                ("Standard Conversational (मानक बोलचाल)", "standard conversational"),
-                ("Technical Simple (सरल तकनीकी)", "simple technical")
+                ("Village Colloquial (వాడుక భాష / பேச்சு வழக்கு / देहाती)", "colloquial village-style"),
+                ("Standard Conversational (సాధారణ / உரையாடல் / मानक)", "standard conversational"),
+                ("Simple Technical (సరళ సాంకేతిక / எளிமையான / सरल तकनीकी)", "simple technical")
             ],
             value="colloquial village-style",
-            label="बोलचाल शैली / Register"
+            label="Register / శైలి / நடை / शैली"
         )
 
-    status_bar = gr.Markdown("स्थिति: तैयार | मशीन: kirloskar-1hp (उपलब्ध)")
+    status_bar = gr.Markdown("Status: Ready | Machine: kirloskar-1hp, bajaj-cooler, crompton-mixer")
 
     chatbot = gr.Chatbot(
-        label="मिस्त्री बातचीत (Mistri Dialogue)",
+        label="Mistri Conversation / సంభాషణ / உரையாடல் / बातचीत",
         height=380,
-        value=INITIAL_MESSAGE
+        value=get_welcome_history("en-IN")
     )
 
     with gr.Row():
-        audio_player = gr.Audio(label="🔊 मिस्त्री की आवाज (Bulbul Spoken Audio)", autoplay=True, type="filepath")
+        audio_player = gr.Audio(label="🔊 Mistri Spoken Voice (Bulbul TTS)", autoplay=True, type="filepath")
 
     with gr.Row():
         text_input = gr.Textbox(
-            label="अपनी समस्या बताएं (या नीचे से बटन चुनें)",
-            placeholder="उदा. मेरी किर्लोस्कर पानी की मोटर चालू है पर पानी नहीं आ रहा...",
+            label="Enter fault or symptom / సమస్యను నమోదు చేయండి / பிரச்சனை / समस्या",
+            placeholder="e.g. My Kirloskar water pump is running but no water is coming out...",
             scale=4
         )
-        audio_input = gr.Audio(sources=["microphone", "upload"], type="filepath", label="🎤 बोलकर बताएं (Saaras ASR)", scale=2)
+        audio_input = gr.Audio(sources=["microphone", "upload"], type="filepath", label="🎤 Speak (Saaras ASR)", scale=2)
 
     with gr.Row():
-        submit_btn = gr.Button("भेजें (Send)", variant="primary")
-        btn_done = gr.Button("हो गया (Next Step)", variant="secondary")
-        btn_diff = gr.Button("अलग तरीके से समझाओ (Explain Differently)", variant="secondary")
-        btn_slow = gr.Button("धीरे समझाओ (Slower)", variant="secondary")
-        btn_reset = gr.Button("नया शुरू करें (Reset)", variant="stop")
+        submit_btn = gr.Button("Send / పంపు / அனுப்பு / भेजें", variant="primary")
+        btn_done = gr.Button("Next Step / అయిపోయింది / முடிந்தது / हो गया", variant="secondary")
+        btn_diff = gr.Button("Explain Differently / వేరే విధంగా / வேற மாதிரி / अलग तरीके से", variant="secondary")
+        btn_slow = gr.Button("Slower / నెమ్మదిగా / மெதுவாக / धीरे", variant="secondary")
+        btn_reset = gr.Button("Reset / రీసెట్ / மீட்டமை / नया शुरू करें", variant="stop")
+
+    # Dynamic language switch
+    lang_dropdown.change(
+        on_language_change,
+        inputs=[lang_dropdown],
+        outputs=[chatbot, audio_player, status_bar]
+    )
 
     # Wire events
     submit_btn.click(
@@ -155,22 +180,23 @@ with gr.Blocks(title="Mistri - Indian Language Repair Assistant") as demo:
         outputs=[text_input, audio_input, chatbot, audio_player, status_bar]
     )
     btn_done.click(
-        lambda ch: quick_action("हो गया, आगे बताओ", ch),
+        lambda ch: quick_action("done, next step", ch),
         inputs=[chatbot],
         outputs=[text_input, audio_input, chatbot, audio_player, status_bar]
     )
     btn_diff.click(
-        lambda ch: quick_action("समझ नहीं आया, अलग तरीके से समझाओ", ch),
+        lambda ch: quick_action("explain differently, use simple analogy", ch),
         inputs=[chatbot],
         outputs=[text_input, audio_input, chatbot, audio_player, status_bar]
     )
     btn_slow.click(
-        lambda ch: quick_action("धीरे समझाओ", ch),
+        lambda ch: quick_action("speak slower", ch),
         inputs=[chatbot],
         outputs=[text_input, audio_input, chatbot, audio_player, status_bar]
     )
     btn_reset.click(
         reset_assistant,
+        inputs=[lang_dropdown],
         outputs=[chatbot, audio_player, status_bar]
     )
 

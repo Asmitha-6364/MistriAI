@@ -35,12 +35,25 @@ def parse_json_response(raw_text: Optional[str]) -> Dict[str, Any]:
         logger.warning(f"Failed to parse JSON: {e}, raw text: {raw_text}")
         return {}
 
+def detect_language_from_text(text: str) -> Optional[str]:
+    """Detects Indian language script from Unicode code points."""
+    for ch in text:
+        code = ord(ch)
+        if 0x0C00 <= code <= 0x0C7F:
+            return "te-IN"  # Telugu
+        elif 0x0B80 <= code <= 0x0BFF:
+            return "ta-IN"  # Tamil
+        elif 0x0900 <= code <= 0x097F:
+            return "hi-IN"  # Devanagari / Hindi
+    return None
+
 class MistriAssistant:
     """
     Mistri Repair Assistant turn-loop state machine adhering to the Sarvam stack:
     idle -> identify_machine -> capture_symptom -> diagnosis_loop -> procedure_steps -> (escalated|completed)
+    Supports: Hindi (hi-IN), English (en-IN), Telugu (te-IN), Tamil (ta-IN).
     """
-    def __init__(self, language: str = "hi-IN", register: str = "colloquial village-style Hindi"):
+    def __init__(self, language: str = "hi-IN", register: str = "colloquial village-style"):
         self.client = get_sarvam_client()
         self.kb = KnowledgeBase()
         self.language = language
@@ -48,11 +61,11 @@ class MistriAssistant:
         self.reset()
 
     def reset(self):
-        self.state = "idle"  # idle, identify_machine, capture_symptom, diagnosis_loop, procedure_steps, escalated, completed
+        self.state = "idle"
         self.manual_id: Optional[str] = None
         self.symptom_data: Optional[Dict[str, Any]] = None
         self.symptom_text: str = ""
-        self.asked_questions: List[Dict[str, str]] = []  # [{"q": ..., "a": ...}]
+        self.asked_questions: List[Dict[str, str]] = []
         self.active_procedure: Optional[Dict[str, Any]] = None
         self.current_step_idx: int = 0
         self.warning_spoken: bool = False
@@ -83,6 +96,11 @@ class MistriAssistant:
 
     def identify_machine(self, user_input: str, photo_ocr: str = "") -> Dict[str, Any]:
         """Component 3a: Machine identification."""
+        # Auto-detect language script if typed in Indic scripts
+        detected_lang = detect_language_from_text(user_input)
+        if detected_lang:
+            self.language = detected_lang
+
         catalog = self.kb.get_catalog()
         user_prompt = f"""catalog: {json.dumps(catalog, ensure_ascii=False)}
 transcript: "{user_input}"
@@ -115,10 +133,24 @@ user_language: "{self.language}"
         if not spoken:
             if self.manual_id:
                 manual = self.kb.get_manual(self.manual_id)
-                mname = manual.get("model_info", {}).get("model", "मशीन") if manual else "मशीन"
-                spoken = f"क्या यह आपकी {mname} है? कृपया बताएं इसमें क्या खराबी आ रही है।"
+                mname = manual.get("model_info", {}).get("model", "Machine") if manual else "Machine"
+                if self.language == "en-IN":
+                    spoken = f"Is this your {mname}? Please describe what problem you are facing."
+                elif self.language == "ta-IN":
+                    spoken = f"இது உங்கள் {mname} தானா? இதில் என்ன பிரச்சனை என்று சொல்லுங்கள்."
+                elif self.language == "te-IN":
+                    spoken = f"ఇది మీ {mname} మోడలా? ఇందులో ఏమి సమస్య వస్తుందో చెప్పండి."
+                else:
+                    spoken = f"क्या यह आपकी {mname} है? कृपया बताएं इसमें क्या खराबी आ रही है।"
             else:
-                spoken = "कृपया बताएं कि आपकी कौन सी मशीन में समस्या है?"
+                if self.language == "en-IN":
+                    spoken = "Please tell me which machine or appliance is having an issue."
+                elif self.language == "ta-IN":
+                    spoken = "உங்கள் எந்த இயந்திரத்தில் பிரச்சனை உள்ளது என்று தயவுசெய்து சொல்லுங்கள்."
+                elif self.language == "te-IN":
+                    spoken = "దయచేసి మీ ఏ మెషీన్‌లో సమస్య ఉందో చెప్పండి."
+                else:
+                    spoken = "कृपया बताएं कि आपकी कौन सी मशीन में समस्या है?"
 
         audio_path, _ = synthesize_speech(spoken, language_code=self.language)
         self.last_spoken = spoken
@@ -129,7 +161,8 @@ user_language: "{self.language}"
             "manual_id": self.manual_id,
             "confidence": result.get("confidence", "low"),
             "spoken": spoken,
-            "audio_path": str(audio_path)
+            "audio_path": str(audio_path),
+            "language": self.language
         }
 
     def capture_symptom(self, user_input: str) -> Dict[str, Any]:
@@ -162,13 +195,21 @@ user_language: "{self.language}"
         matched_entry = None
         for t in manual.get("troubleshooting", []):
             sym = t.get("symptom", "").lower()
-            if any(k in lower_input for k in ["पानी नहीं", "paani nahi", "no water", "flow", "नल"]) and "water" in sym:
+            if any(k in lower_input for k in [
+                "पानी नहीं", "paani nahi", "no water", "not coming", "flow", "water", "नल",
+                "தண்ணீர் வரவில்லை", "thanni", "தண்ணி", "நீళ్లు రాలేదు", "నీరు రాలేదు", "neellu"
+            ]) and "water" in sym:
                 matched_entry = t
                 break
-            elif any(k in lower_input for k in ["घूम नहीं", "hum", "जाम", "jam", "आवाज"]) and "hum" in sym:
+            elif any(k in lower_input for k in [
+                "घूम नहीं", "hum", "जाम", "jam", "आवाज", "noise", "sound", "humming",
+                "சத்தம்", "சுழலவில்லை", "తిరగడం లేదు", "శబ్దం"
+            ]) and "hum" in sym:
                 matched_entry = t
                 break
-            elif any(k in lower_input for k in ["गरम", "heat", "trip", "overheat"]) and "overheat" in sym:
+            elif any(k in lower_input for k in [
+                "गरम", "heat", "trip", "overheat", "hot", "சூடாகிறது", "சூடு", "వేడెక్కుతోంది", "వేడి"
+            ]) and "overheat" in sym:
                 matched_entry = t
                 break
 
@@ -179,8 +220,16 @@ user_language: "{self.language}"
         else:
             # Not directly matched, offer candidates
             candidates = result.get("candidates", [])
-            candidate_text = " या ".join(candidates[:2]) if candidates else "कोई खराबी"
-            spoken = f"क्या इनमें से कोई समस्या है: {candidate_text}? या विस्तार से बताएं।"
+            candidate_text = " / ".join(candidates[:2]) if candidates else "fault"
+            if self.language == "en-IN":
+                spoken = f"Is the problem one of these: {candidate_text}? Or please explain in more detail."
+            elif self.language == "ta-IN":
+                spoken = f"இதில் ஏதேனும் பிரச்சனை உள்ளதா: {candidate_text}? அல்லது விளக்கமாக சொல்லுங்கள்."
+            elif self.language == "te-IN":
+                spoken = f"ఇందులో ఏదైనా సమస్య ఉందా: {candidate_text}? లేదా వివరంగా చెప్పండి."
+            else:
+                spoken = f"क्या इनमें से कोई समस्या है: {candidate_text}? या विस्तार से बताएं।"
+
             audio_path, _ = synthesize_speech(spoken, language_code=self.language)
             self.last_spoken = spoken
             self.last_audio_path = str(audio_path)
@@ -241,7 +290,16 @@ register: "{self.register}"
                 return self.escalate_to_mechanic(reason="Procedure not found in manual.")
 
         # Action is "ask"
-        question = result.get("question", "क्या मोटर से कोई आवाज आ रही है?")
+        if self.language == "en-IN":
+            default_q = "Is the motor making any humming sound or vibrating?"
+        elif self.language == "ta-IN":
+            default_q = "மோட்டாரில் இருந்து ஏதேனும் சத்தம் வருகிறதா அல்லது அதிர்வு உள்ளதா?"
+        elif self.language == "te-IN":
+            default_q = "మోటార్ నుండి ఏదైనా శబ్దం వస్తుందా లేదా వైబ్రేట్ అవుతుందా?"
+        else:
+            default_q = "क्या मोटर से कोई आवाज आ रही है?"
+
+        question = result.get("question") or default_q
         self.asked_questions.append({"q": question, "a": ""})
         audio_path, _ = synthesize_speech(question, language_code=self.language)
         self.last_spoken = question
@@ -258,7 +316,7 @@ register: "{self.register}"
     def procedure_step_turn(self, user_feedback: Optional[str] = None, mode: str = "normal") -> Dict[str, Any]:
         """
         Component 3e (Safety Checker) + 3f (Step Simplifier) + 4b (Bulbul TTS).
-        Handles feedback: 'done', 'next', 'repeat', 'slower', 'differently'.
+        Handles feedback: 'done', 'next', 'repeat', 'slower', 'differently' across languages.
         """
         if not self.active_procedure:
             return self.escalate_to_mechanic(reason="No active procedure.")
@@ -266,23 +324,41 @@ register: "{self.register}"
         steps = self.active_procedure.get("steps", [])
         if user_feedback:
             fb = user_feedback.lower().strip()
-            if any(w in fb for w in ["slower", "धीरे", "dheere"]):
+            # Multilingual feedback matching (English, Telugu, Tamil, Hindi)
+            if any(w in fb for w in ["slower", "slow", "धीरे", "dheere", "மெதுவாக", "methuvaga", "నెమ్మదిగా", "nemmadiga"]):
                 mode = "slower"
-            elif any(w in fb for w in ["repeat", "फिर से", "phir se", "dobara", "दोबारा"]):
+            elif any(w in fb for w in ["repeat", "again", "फिर से", "phir se", "dobara", "दोबारा", "மீண்டும்", "meendum", "మళ్లీ", "malli"]):
                 mode = "repeat"
-            elif any(w in fb for w in ["samajh nahi", "differently", "समझ नहीं", "अलग तरीके"]):
+            elif any(w in fb for w in [
+                "differently", "don't understand", "dont understand", "samajh nahi", "समझ नहीं", "अलग तरीके",
+                "புரியவில்லை", "puriyavillai", "வேற மாதிரி", "అర్థం కాలేదు", "artham kaledu", "వేరే విధంగా"
+            ]):
                 mode = "differently"
-            elif any(w in fb for w in ["done", "ho gaya", "हो गया", "kar liya", "कर लिया", "next", "आगे"]):
+            elif any(w in fb for w in [
+                "done", "finished", "completed", "next", "ho gaya", "हो गया", "kar liya", "कर लिया", "आगे",
+                "முடிந்தது", "mudinthathu", "அடுத்து", "aduthu", "అయిపోయింది", "ayipoyindi", "తరువాత", "tharuvaatha"
+            ]):
                 self.current_step_idx += 1
                 mode = "normal"
-            elif any(w in fb for w in ["nahi hua", "failed", "नहीं हुआ", "kharab", "काम नहीं किया"]):
+            elif any(w in fb for w in [
+                "nahi hua", "failed", "didn't work", "did not work", "नहीं हुआ", "kharab", "काम नहीं किया",
+                "வேலை செய்யவில்லை", "velai seyyavillai", "பயனில்லை", "పనిచేయలేదు", "pani cheyaledu", "రాలేదు"
+            ]):
                 self.attempted_procedures.append(self.active_procedure.get("title", ""))
                 return self.escalate_to_mechanic(reason="Procedure completed but fault persists.")
 
         if self.current_step_idx >= len(steps):
             self.state = "completed"
             self.attempted_procedures.append(self.active_procedure.get("title", ""))
-            concl = "बहुत बढ़िया! मरम्मत का यह काम पूरा हो गया है। क्या मशीन अब सही चल रही है?"
+            if self.language == "en-IN":
+                concl = "Great job! The repair procedure is complete. Is the machine working properly now?"
+            elif self.language == "ta-IN":
+                concl = "மிக நன்று! பழுதுபார்க்கும் பணி முடிந்தது. இப்போது இயந்திரம் சரியாக இயங்குகிறதா?"
+            elif self.language == "te-IN":
+                concl = "చాలా బాగుంది! మరమ్మత్తు పని పూర్తయింది. ఇప్పుడు మెషీన్ సరిగ్గా పనిచేస్తుందా?"
+            else:
+                concl = "बहुत बढ़िया! मरम्मत का यह काम पूरा हो गया है। क्या मशीन अब सही चल रही है?"
+
             audio_path, _ = synthesize_speech(concl, language_code=self.language)
             return {
                 "state": "completed",
@@ -306,7 +382,15 @@ user_language: "{self.language}"
 
         warning_to_speak = ""
         if safety_res.get("decision") == "warn_then_allow" and not self.warning_spoken:
-            warning_to_speak = safety_res.get("warning_text") or "सावधानी: काम शुरू करने से पहले बिजली का मुख्य स्विच बंद करें।"
+            if self.language == "en-IN":
+                default_warn = "SAFETY WARNING: Turn off main power breaker before proceeding."
+            elif self.language == "ta-IN":
+                default_warn = "பாதுகாப்பு எச்சரிக்கை: வேலையைத் தொடங்குவதற்கு முன் மெயின் சுவிட்சை அணைக்கவும்."
+            elif self.language == "te-IN":
+                default_warn = "భద్రతా హెచ్చరిక: పని ప్రారంభించే ముందు మెయిన్ పవర్ స్విచ్ ఆఫ్ చేయండి."
+            else:
+                default_warn = "सावधानी: काम शुरू करने से पहले बिजली का मुख्य स्विच बंद करें।"
+            warning_to_speak = safety_res.get("warning_text") or default_warn
             self.warning_spoken = True
 
         # 3f: Step Simplifier
@@ -353,8 +437,16 @@ procedures_attempted: {json.dumps(self.attempted_procedures, ensure_ascii=False)
 reason_stopped: "{reason}"
 user_language: "{self.language}"
 """
-        summary_res = self._call_llm(MECHANIC_SUMMARY_SYSTEM, user_prompt, model=REASONING_MODEL)
-        spoken = summary_res.get("spoken", "इस समस्या के लिए मैकेनिक को बुलाना आवश्यक है।")
+        if self.language == "en-IN":
+            default_spoken = "It is necessary to call a qualified technician for this issue."
+        elif self.language == "ta-IN":
+            default_spoken = "இந்த பிரச்சனைக்கு தகுதியான மெக்கானிக்கை அழைப்பது அவசியம்."
+        elif self.language == "te-IN":
+            default_spoken = "ఈ సమస్య కోసం మెకానిక్‌ను పిలవడం అవసరం."
+        else:
+            default_spoken = "इस समस्या के लिए मैकेनिक को बुलाना आवश्यक है।"
+
+        spoken = summary_res.get("spoken") or default_spoken
         text_for_mechanic = summary_res.get("text_for_mechanic", reason)
 
         audio_path, _ = synthesize_speech(spoken, language_code=self.language)
@@ -366,11 +458,16 @@ user_language: "{self.language}"
             "reason": reason,
             "spoken": spoken,
             "text_for_mechanic": text_for_mechanic,
-            "audio_path": str(audio_path)
+            "audio_path": str(audio_path),
+            "language": self.language
         }
 
     def handle_turn(self, user_input: str) -> Dict[str, Any]:
         """High-level dispatcher for user turns."""
+        detected = detect_language_from_text(user_input)
+        if detected:
+            self.language = detected
+
         if self.state in ["idle", "identify_machine"]:
             return self.identify_machine(user_input)
         elif self.state == "capture_symptom":
@@ -383,4 +480,14 @@ user_language: "{self.language}"
             # If user wants to reset or ask something new
             self.reset()
             return self.identify_machine(user_input)
-        return {"state": self.state, "spoken": "मुझे समझ नहीं आया, कृपया दोबारा बताएं।"}
+
+        if self.language == "en-IN":
+            unknown = "I didn't understand that, could you please repeat?"
+        elif self.language == "ta-IN":
+            unknown = "எனக்கு புரியவில்லை, தயவுசெய்து மீண்டும் சொல்லுங்கள்."
+        elif self.language == "te-IN":
+            unknown = "నాకు అర్థం కాలేదు, దయచేసి మళ్లీ చెప్పండి."
+        else:
+            unknown = "मुझे समझ नहीं आया, कृपया दोबारा बताएं।"
+
+        return {"state": self.state, "spoken": unknown}
