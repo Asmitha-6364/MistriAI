@@ -24,7 +24,7 @@ Open PowerShell in the project folder and install the Python packages:
 
 ```powershell
 cd C:\Users\asmit\sarvam
-python -m pip install gradio python-dotenv sarvamai
+python -m pip install -r requirements.txt
 ```
 
 Create a `.env` file in the project root with your API key:
@@ -43,7 +43,17 @@ Launch the web interface:
 python app.py
 ```
 
-Open the local URL printed in the terminal (the app uses port `7860` by default).
+The app listens on `0.0.0.0` and uses the `PORT` environment variable when provided (default: `7860`).
+Open the local URL printed in the terminal when running locally.
+
+## Deploy
+
+Configure `SARVAM_API_KEY` in your hosting provider's environment variables or secrets settings.
+Do not commit the key: `.env` is excluded by `.gitignore`. Install dependencies from
+`requirements.txt`; the app binds to `0.0.0.0` and reads the platform-assigned `PORT`.
+
+Each browser session has its own assistant and conversation state. The API key is shared
+through the server environment, so configure it only in the host's secret settings.
 
 To use the command-line interface instead:
 
@@ -93,14 +103,14 @@ Before committing, confirm that `.env` is **not** listed as staged. Then commit 
 
 ```powershell
 git commit -m "Add Mistri repair assistant"
-git remote add origin https://github.com/Varshitha-Chereddy06/sarvam-ai.git
+git remote add origin https://github.com/Asmitha-6364/sarvam.git
 git push -u origin main
 ```
 
 If `origin` is already configured, update it instead of adding it again:
 
 ```powershell
-git remote set-url origin https://github.com/Varshitha-Chereddy06/sarvam-ai.git
+git remote set-url origin https://github.com/Asmitha-6364/sarvam.git
 git push -u origin main
 ```
 

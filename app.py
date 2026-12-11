@@ -10,9 +10,6 @@ sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8")
 from mistri.orchestrator import MistriAssistant
 from mistri.voice import transcribe_audio, synthesize_speech
 
-# Initialize assistant instance
-assistant = MistriAssistant(language="en-IN", register="colloquial village-style")
-
 WELCOME_MESSAGES = {
     "en-IN": "Hello! I am Mistri. Which machine or appliance is having an issue?",
     "te-IN": "నమస్కారం! నేను మిస్త్రీని. మీ ఏ మెషీన్ లేదా పరికరంలో సమస్య ఉందో చెప్పండి.",
@@ -24,18 +21,18 @@ def get_welcome_history(lang):
     msg = WELCOME_MESSAGES.get(lang, WELCOME_MESSAGES["en-IN"])
     return [{"role": "assistant", "content": msg}]
 
-def on_language_change(lang):
-    global assistant
+def create_assistant():
+    return MistriAssistant(language="en-IN", register="colloquial village-style")
+
+def on_language_change(lang, assistant):
     assistant.language = lang
     assistant.reset()
     msg = WELCOME_MESSAGES.get(lang, WELCOME_MESSAGES["en-IN"])
     audio_path, _ = synthesize_speech(msg, language_code=lang)
     status = f"Language: {lang} | Machine Catalog: kirloskar-1hp, bajaj-cooler, crompton-mixer"
-    return [{"role": "assistant", "content": msg}], str(audio_path), status
+    return [{"role": "assistant", "content": msg}], str(audio_path), status, assistant
 
-def process_interaction(text_input, audio_input, lang_choice, register_choice, chat_history):
-    global assistant
-    
+def process_interaction(text_input, audio_input, lang_choice, register_choice, chat_history, assistant):
     # Update assistant language settings
     assistant.language = lang_choice
     assistant.register = register_choice
@@ -56,7 +53,7 @@ def process_interaction(text_input, audio_input, lang_choice, register_choice, c
         user_text = text_input.strip()
 
     if not user_text:
-        return "", None, chat_history, None, "Please enter or speak your message."
+        return "", None, chat_history, None, "Please enter or speak your message.", assistant
 
     # Call Mistri turn handler
     res = assistant.handle_turn(user_text)
@@ -89,16 +86,13 @@ def process_interaction(text_input, audio_input, lang_choice, register_choice, c
     if assistant.active_procedure:
         status_str += f" | Proc: {assistant.active_procedure.get('title')}"
 
-    return "", None, chat_history, audio_file, status_str
+    return "", None, chat_history, audio_file, status_str, assistant
 
-def quick_action(action_text, chat_history):
-    return process_interaction(action_text, None, assistant.language, assistant.register, chat_history)
+def quick_action(action_text, chat_history, assistant):
+    return process_interaction(action_text, None, assistant.language, assistant.register, chat_history, assistant)
 
-def reset_assistant(lang):
-    global assistant
-    assistant.reset()
-    assistant.language = lang
-    return on_language_change(lang)
+def reset_assistant(lang, assistant):
+    return on_language_change(lang, assistant)
 
 custom_css = """
 .gradio-container { max-width: 960px !important; margin: auto !important; }
@@ -106,6 +100,8 @@ custom_css = """
 """
 
 with gr.Blocks(title="Mistri - Multilingual Repair Assistant") as demo:
+    assistant_state = gr.State(value=create_assistant)
+
     gr.Markdown(
         """
         # 🛠️ Mistri - Multilingual Indian Machine Repair Assistant
@@ -164,41 +160,47 @@ with gr.Blocks(title="Mistri - Multilingual Repair Assistant") as demo:
     # Dynamic language switch
     lang_dropdown.change(
         on_language_change,
-        inputs=[lang_dropdown],
-        outputs=[chatbot, audio_player, status_bar]
+        inputs=[lang_dropdown, assistant_state],
+        outputs=[chatbot, audio_player, status_bar, assistant_state]
     )
 
     # Wire events
     submit_btn.click(
         process_interaction,
-        inputs=[text_input, audio_input, lang_dropdown, register_input, chatbot],
-        outputs=[text_input, audio_input, chatbot, audio_player, status_bar]
+        inputs=[text_input, audio_input, lang_dropdown, register_input, chatbot, assistant_state],
+        outputs=[text_input, audio_input, chatbot, audio_player, status_bar, assistant_state]
     )
     text_input.submit(
         process_interaction,
-        inputs=[text_input, audio_input, lang_dropdown, register_input, chatbot],
-        outputs=[text_input, audio_input, chatbot, audio_player, status_bar]
+        inputs=[text_input, audio_input, lang_dropdown, register_input, chatbot, assistant_state],
+        outputs=[text_input, audio_input, chatbot, audio_player, status_bar, assistant_state]
     )
     btn_done.click(
-        lambda ch: quick_action("done, next step", ch),
-        inputs=[chatbot],
-        outputs=[text_input, audio_input, chatbot, audio_player, status_bar]
+        lambda ch, assistant: quick_action("done, next step", ch, assistant),
+        inputs=[chatbot, assistant_state],
+        outputs=[text_input, audio_input, chatbot, audio_player, status_bar, assistant_state]
     )
     btn_diff.click(
-        lambda ch: quick_action("explain differently, use simple analogy", ch),
-        inputs=[chatbot],
-        outputs=[text_input, audio_input, chatbot, audio_player, status_bar]
+        lambda ch, assistant: quick_action("explain differently, use simple analogy", ch, assistant),
+        inputs=[chatbot, assistant_state],
+        outputs=[text_input, audio_input, chatbot, audio_player, status_bar, assistant_state]
     )
     btn_slow.click(
-        lambda ch: quick_action("speak slower", ch),
-        inputs=[chatbot],
-        outputs=[text_input, audio_input, chatbot, audio_player, status_bar]
+        lambda ch, assistant: quick_action("speak slower", ch, assistant),
+        inputs=[chatbot, assistant_state],
+        outputs=[text_input, audio_input, chatbot, audio_player, status_bar, assistant_state]
     )
     btn_reset.click(
         reset_assistant,
-        inputs=[lang_dropdown],
-        outputs=[chatbot, audio_player, status_bar]
+        inputs=[lang_dropdown, assistant_state],
+        outputs=[chatbot, audio_player, status_bar, assistant_state]
     )
 
 if __name__ == "__main__":
-    demo.launch(server_port=7860, theme="soft", css=custom_css, share=False)
+    demo.launch(
+        server_name="0.0.0.0",
+        server_port=int(os.getenv("PORT", 7860)),
+        theme="soft",
+        css=custom_css,
+        share=False,
+    )
