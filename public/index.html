@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mistri — Multilingual Machine Repair Assistant</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --border: #e2e6ef;
+      --text: #161b26;
+      --muted: #5a6478;
+      --primary: #ea580c;
+      --primary-hover: #c2410c;
+      --warn-bg: #fff7ed;
+      --warn-border: #fb923c;
+      --user-bg: #1e293b;
+      --bot-bg: #f1f5f9;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 18px 16px 32px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.65rem;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 640px) {
+      .controls { grid-template-columns: 1fr; }
+    }
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    select, input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: var(--card);
+      color: var(--text);
+    }
+    .status-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      height: 410px;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .msg {
+      max-width: 85%;
+      padding: 11px 14px;
+      border-radius: 14px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      font-size: 0.95rem;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--user-bg);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: var(--bot-bg);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+    .step-badge {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .warning-box {
+      background: var(--warn-bg);
+      border-left: 4px solid var(--warn-border);
+      padding: 8px 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    .mechanic-box {
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-top: 8px;
+      font-size: 0.85rem;
+    }
+    .audio-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .audio-bar span {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    audio {
+      flex: 1;
+      min-width: 220px;
+      height: 36px;
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .input-row input { flex: 1; }
+    button {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--card);
+      color: var(--text);
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+    button:hover:not(:disabled) { background: #eef1f7; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+    button.recording {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+    button.reset {
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+    .quick-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🛠️ Mistri — Multilingual Repair Assistant</h1>
+      <p>English · తెలుగు (Telugu) · हिन्दी (Hindi) · தமிழ் (Tamil) — Powered by Sarvam AI</p>
+    </header>
+
+    <div class="controls">
+      <div class="field">
+        <label for="langSelect">🌐 Language / భాష / भाषा / மொழி</label>
+        <select id="langSelect">
+          <option value="en-IN" selected>English (Indian)</option>
+          <option value="te-IN">Telugu (తెలుగు)</option>
+          <option value="hi-IN">Hindi (हिन्दी)</option>
+          <option value="ta-IN">Tamil (தமிழ்)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="registerSelect">Register / శైలి / शैली / நடை</label>
+        <select id="registerSelect">
+          <option value="colloquial village-style" selected>Village Colloquial (వాడుక భాష / देहाती / பேச்சு வழக்கு)</option>
+          <option value="standard conversational">Standard Conversational</option>
+          <option value="simple technical">Simple Technical</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <span id="statusText">State: idle | Catalog: kirloskar-1hp</span>
+      <span id="loadingIndicator"></span>
+    </div>
+
+    <div id="chatBox" class="chat-box"></div>
+
+    <div class="audio-bar">
+      <span>🔊 Mistri Voice</span>
+      <audio id="audioPlayer" controls autoplay></audio>
+    </div>
+
+    <div class="input-row">
+      <input
+        id="msgInput"
+        type="text"
+        placeholder="e.g. My Kirloskar 1 HP water pump is running but no water is coming out..."
+      />
+      <button id="micBtn" type="button" title="Speak with microphone">🎤 Speak</button>
+      <button id="sendBtn" type="button" class="primary">Send</button>
+    </div>
+
+    <div class="quick-actions">
+      <button type="button" data-quick="done, next step">✅ Next Step / అయిపోయింది / हो गया / முடிந்தது</button>
+      <button type="button" data-quick="explain differently, use simple analogy">💡 Explain Differently</button>
+      <button type="button" data-quick="speak slower">🐢 Slower</button>
+      <button id="resetBtn" type="button" class="reset">🔄 Reset</button>
+    </div>
+  </div>
+
+  <script>
+    const WELCOME = {
+      "en-IN": "Hello! I am Mistri. Which machine or appliance is having an issue?",
+      "te-IN": "నమస్కారం! నేను మిస్త్రీని. మీ ఏ మెషీన్ లేదా పరికరంలో సమస్య ఉందో చెప్పండి.",
+      "hi-IN": "नमस्ते! मैं मिस्त्री हूँ। आपकी कौन सी मशीन में क्या परेशानी आ रही है?",
+      "ta-IN": "வணக்கம்! நான் மிஸ்திரி. உங்கள் எந்த இயந்திரத்தில் பிரச்சனை உள்ளது என்று சொல்லுங்கள்."
+    };
+
+    const langSelect = document.getElementById("langSelect");
+    const registerSelect = document.getElementById("registerSelect");
+    const chatBox = document.getElementById("chatBox");
+    const msgInput = document.getElementById("msgInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const micBtn = document.getElementById("micBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const audioPlayer = document.getElementById("audioPlayer");
+    const statusText = document.getElementById("statusText");
+    const loadingIndicator = document.getElementById("loadingIndicator");
+
+    let sessionState = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+
+    function setBusy(busy, label = "") {
+      sendBtn.disabled = busy;
+      msgInput.disabled = busy;
+      loadingIndicator.textContent = busy ? (label || "Thinking...") : "";
+    }
+
+    function playBase64Audio(b64) {
+      if (!b64) return;
+      audioPlayer.src = `data:audio/wav;base64,${b64}`;
+      audioPlayer.play().catch(() => {});
+    }
+
+    function appendMessage(role, payload) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+
+      if (role === "user") {
+        div.textContent = payload;
+      } else {
+        if (payload.state === "procedure_steps" && payload.procedure_title) {
+          const badge = document.createElement("div");
+          badge.className = "step-badge";
+          badge.textContent = `🔧 ${payload.procedure_title} · Step ${payload.step_number}/${payload.total_steps} (${payload.hazard || "none"})`;
+          div.appendChild(badge);
+        }
+        if (payload.warning) {
+          const warn = document.createElement("div");
+          warn.className = "warning-box";
+          warn.textContent = `⚠️ SAFETY WARNING: ${payload.warning}`;
+          div.appendChild(warn);
+        }
+        const text = document.createElement("div");
+        text.textContent = payload.spoken || payload.reply || "";
+        div.appendChild(text);
+
+        if (payload.text_for_mechanic) {
+          const mech = document.createElement("div");
+          mech.className = "mechanic-box";
+          mech.textContent = `📋 Mechanic Handover Note:\n${payload.text_for_mechanic}`;
+          div.appendChild(mech);
+        }
+      }
+
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    async function resetConversation(withAudio = true) {
+      chatBox.innerHTML = "";
+      sessionState = null;
+      const lang = langSelect.value;
+      appendMessage("assistant", { spoken: WELCOME[lang] || WELCOME["en-IN"] });
+      statusText.textContent = `State: idle | Lang: ${lang}`;
+
+      if (!withAudio) return;
+      try {
+        const res = await fetch("/api/welcome", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            language: lang,
+            speech_register: registerSelect.value,
+            with_audio: true
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          sessionState = data.session_state;
+          playBase64Audio(data.audio_base64);
+        }
+      } catch (err) {
+        console.warn("Welcome TTS skipped:", err);
+      }
+    }
+
+    async function sendMessage(textOverride = null) {
+      const text = (textOverride !== null ? textOverride : msgInput.value).trim();
+      if (!text) return;
+
+      if (textOverride === null) msgInput.value = "";
+      appendMessage("user", text);
+      setBusy(true, "Calling Sarvam AI...");
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: text,
+            language: langSelect.value,
+            speech_register: registerSelect.value,
+            session_state: sessionState
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "Request failed");
+        }
+
+        sessionState = data.session_state;
+        if (data.language && WELCOME[data.language]) {
+          langSelect.value = data.language;
+        }
+        statusText.textContent =
+          `State: ${data.state || "idle"} | Machine: ${data.manual_id || "Searching"} | Lang: ${data.language || langSelect.value}` +
+          (data.procedure_title ? ` | Proc: ${data.procedure_title}` : "");
+
+        appendMessage("assistant", data);
+        playBase64Audio(data.audio_base64);
+      } catch (err) {
+        appendMessage("assistant", { spoken: `Error: ${err.message}` });
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function toggleMic() {
+      if (isRecording && mediaRecorder) {
+        mediaRecorder.stop();
+        isRecording = false;
+        micBtn.classList.remove("recording");
+        micBtn.textContent = "🎤 Speak";
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert("Microphone recording is not supported in this browser.");
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0) audioChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(audioChunks, { type: "audio/webm" });
+          const form = new FormData();
+          form.append("file", blob, "recording.webm");
+          form.append("language", langSelect.value);
+          form.append("manual_id", (sessionState && sessionState.manual_id) || "kirloskar-1hp");
+
+          setBusy(true, "Transcribing with Saaras v4...");
+          try {
+            const res = await fetch("/api/transcribe", { method: "POST", body: form });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || "Transcription failed");
+            if (data.transcript) {
+              await sendMessage(data.transcript);
+            }
+          } catch (err) {
+            appendMessage("assistant", { spoken: `Speech recognition error: ${err.message}` });
+            setBusy(false);
+          }
+        };
+
+        mediaRecorder.start();
+        isRecording = true;
+        micBtn.classList.add("recording");
+        micBtn.textContent = "⏹ Stop";
+      } catch (err) {
+        alert(`Microphone access denied or unavailable: ${err.message}`);
+      }
+    }
+
+    sendBtn.addEventListener("click", () => sendMessage());
+    msgInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendMessage();
+    });
+    micBtn.addEventListener("click", toggleMic);
+    langSelect.addEventListener("change", () => resetConversation(true));
+    resetBtn.addEventListener("click", () => resetConversation(true));
+
+    document.querySelectorAll("[data-quick]").forEach((btn) => {
+      btn.addEventListener("click", () => sendMessage(btn.getAttribute("data-quick")));
+    });
+
+    // Initial welcome text without blocking on audio
+    resetConversation(false);
+  </script>
+</body>
+</html>

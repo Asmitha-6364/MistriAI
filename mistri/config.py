@@ -1,19 +1,29 @@
 import os
+import tempfile
 from pathlib import Path
 from dotenv import load_dotenv
 
-# Ensure .env is loaded
+# Ensure .env is loaded locally (on Vercel, env vars are injected directly)
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 MANUALS_DIR = DATA_DIR / "manuals"
-AUDIO_DIR = BASE_DIR / "static" / "audio"
-AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
-SARVAM_API_KEY = os.getenv("SARVAM_API_KEY")
-if not SARVAM_API_KEY:
-    raise ValueError("SARVAM_API_KEY is not set in environment or .env file.")
+def _resolve_audio_dir() -> Path:
+    """Use /tmp on read-only serverless environments (e.g., Vercel)."""
+    if os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
+        path = Path(tempfile.gettempdir()) / "mistri_audio"
+    else:
+        path = BASE_DIR / "static" / "audio"
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        path = Path(tempfile.gettempdir()) / "mistri_audio"
+        path.mkdir(parents=True, exist_ok=True)
+    return path
+
+AUDIO_DIR = _resolve_audio_dir()
 
 # Model IDs
 REASONING_MODEL = "sarvam-105b"
@@ -34,4 +44,8 @@ VOICE_PERSONAS = {
 
 def get_sarvam_client():
     from sarvamai import SarvamAI
-    return SarvamAI(api_subscription_key=SARVAM_API_KEY)
+
+    api_key = os.getenv("SARVAM_API_KEY")
+    if not api_key:
+        raise ValueError("SARVAM_API_KEY is not set in environment variables or .env file.")
+    return SarvamAI(api_subscription_key=api_key)

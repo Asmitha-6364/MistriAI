@@ -1,0 +1,11 @@
+.env
+.git
+.github
+__pycache__/
+*.py[cod]
+static/audio/*.wav
+app.py
+cli.py
+main.py
+test_mistri.py
+test_multilingual.py

@@ -1,6 +1,7 @@
 import json
 import logging
-from typing import Dict, Any, Optional, Tuple, List
+import os
+from typing import Dict, Any, Optional, List, Tuple
 from .config import get_sarvam_client, REASONING_MODEL, CONVERSATION_MODEL
 from .kb import KnowledgeBase
 from .voice import synthesize_speech
@@ -10,7 +11,7 @@ from .prompts import (
     DIAGNOSIS_TREE_SYSTEM,
     SAFETY_CHECKER_SYSTEM,
     STEP_SIMPLIFIER_SYSTEM,
-    MECHANIC_SUMMARY_SYSTEM
+    MECHANIC_SUMMARY_SYSTEM,
 )
 
 logger = logging.getLogger("mistri")
@@ -28,7 +29,7 @@ def parse_json_response(raw_text: Optional[str]) -> Dict[str, Any]:
     start = text.find("{")
     end = text.rfind("}")
     if start != -1 and end != -1:
-        text = text[start:end+1]
+        text = text[start:end + 1]
     try:
         return json.loads(text)
     except Exception as e:
@@ -53,12 +54,28 @@ class MistriAssistant:
     idle -> identify_machine -> capture_symptom -> diagnosis_loop -> procedure_steps -> (escalated|completed)
     Supports: Hindi (hi-IN), English (en-IN), Telugu (te-IN), Tamil (ta-IN).
     """
-    def __init__(self, language: str = "hi-IN", register: str = "colloquial village-style"):
-        self.client = get_sarvam_client()
+    def __init__(
+        self,
+        language: str = "hi-IN",
+        register: str = "colloquial village-style",
+        save_audio_files: Optional[bool] = None,
+    ):
+        self._client = None
         self.kb = KnowledgeBase()
         self.language = language
         self.register = register
+        self.save_audio_files = (
+            save_audio_files
+            if save_audio_files is not None
+            else not bool(os.getenv("VERCEL"))
+        )
         self.reset()
+
+    @property
+    def client(self):
+        if self._client is None:
+            self._client = get_sarvam_client()
+        return self._client
 
     def reset(self):
         self.state = "idle"
@@ -72,6 +89,57 @@ class MistriAssistant:
         self.attempted_procedures: List[str] = []
         self.last_spoken: str = ""
         self.last_audio_path: Optional[str] = None
+
+    def to_state(self) -> Dict[str, Any]:
+        """Serialize session state to JSON-safe dict for stateless deployments."""
+        return {
+            "language": self.language,
+            "register": self.register,
+            "state": self.state,
+            "manual_id": self.manual_id,
+            "symptom_data": self.symptom_data,
+            "symptom_text": self.symptom_text,
+            "asked_questions": self.asked_questions,
+            "active_procedure_id": self.active_procedure.get("id") if self.active_procedure else None,
+            "current_step_idx": self.current_step_idx,
+            "warning_spoken": self.warning_spoken,
+            "attempted_procedures": self.attempted_procedures,
+            "last_spoken": self.last_spoken,
+        }
+
+    def load_state(self, state_dict: Optional[Dict[str, Any]]) -> None:
+        """Restore session state from serialized dict."""
+        if not state_dict:
+            return
+        self.language = state_dict.get("language", self.language)
+        self.register = state_dict.get("register", self.register)
+        self.state = state_dict.get("state", "idle")
+        self.manual_id = state_dict.get("manual_id")
+        self.symptom_data = state_dict.get("symptom_data")
+        self.symptom_text = state_dict.get("symptom_text", "")
+        self.asked_questions = list(state_dict.get("asked_questions") or [])
+        proc_id = state_dict.get("active_procedure_id")
+        self.active_procedure = (
+            self.kb.find_procedure(self.manual_id, proc_id)
+            if self.manual_id and proc_id
+            else None
+        )
+        self.current_step_idx = int(state_dict.get("current_step_idx", 0))
+        self.warning_spoken = bool(state_dict.get("warning_spoken", False))
+        self.attempted_procedures = list(state_dict.get("attempted_procedures") or [])
+        self.last_spoken = state_dict.get("last_spoken", "")
+
+    def _speak(self, text: str, pace: float = 0.9) -> Tuple[Optional[str], str]:
+        audio_path, b64_audio = synthesize_speech(
+            text,
+            language_code=self.language,
+            pace=pace,
+            save_file=self.save_audio_files,
+        )
+        path_str = str(audio_path) if audio_path else None
+        self.last_spoken = text
+        self.last_audio_path = path_str
+        return path_str, b64_audio
 
     def _call_llm(self, system_prompt: str, user_prompt: str, model: str = REASONING_MODEL, retries: int = 2) -> Dict[str, Any]:
         for attempt in range(retries):
@@ -91,12 +159,11 @@ class MistriAssistant:
                 if parsed:
                     return parsed
             except Exception as e:
-                logger.warning(f"LLM call attempt {attempt+1} failed: {e}")
+                logger.warning(f"LLM call attempt {attempt + 1} failed: {e}")
         return {}
 
     def identify_machine(self, user_input: str, photo_ocr: str = "") -> Dict[str, Any]:
         """Component 3a: Machine identification."""
-        # Auto-detect language script if typed in Indic scripts
         detected_lang = detect_language_from_text(user_input)
         if detected_lang:
             self.language = detected_lang
@@ -108,8 +175,7 @@ ocr_text: "{photo_ocr}"
 user_language: "{self.language}"
 """
         result = self._call_llm(MACHINE_IDENTIFICATION_SYSTEM, user_prompt, model=REASONING_MODEL)
-        
-        # Grounding fallback: check known catalog aliases in user transcript
+
         if not result.get("manual_id"):
             lower_input = user_input.lower()
             for item in catalog:
@@ -122,13 +188,12 @@ user_language: "{self.language}"
                     break
 
         self.manual_id = result.get("manual_id")
-        
-        # If catalog matched
+
         if self.manual_id and self.kb.get_manual(self.manual_id):
             self.state = "capture_symptom"
         else:
             self.state = "identify_machine"
-            
+
         spoken = result.get("spoken_confirm")
         if not spoken:
             if self.manual_id:
@@ -152,27 +217,26 @@ user_language: "{self.language}"
                 else:
                     spoken = "कृपया बताएं कि आपकी कौन सी मशीन में समस्या है?"
 
-        audio_path, _ = synthesize_speech(spoken, language_code=self.language)
-        self.last_spoken = spoken
-        self.last_audio_path = str(audio_path)
-        
+        audio_path, b64_audio = self._speak(spoken)
+
         return {
             "state": self.state,
             "manual_id": self.manual_id,
             "confidence": result.get("confidence", "low"),
             "spoken": spoken,
-            "audio_path": str(audio_path),
-            "language": self.language
+            "audio_path": audio_path,
+            "audio_base64": b64_audio,
+            "language": self.language,
         }
 
     def capture_symptom(self, user_input: str) -> Dict[str, Any]:
         """Component 3b: Intent & symptom extraction."""
         if not self.manual_id:
             return self.identify_machine(user_input)
-            
+
         manual = self.kb.get_manual(self.manual_id)
         covered_symptoms = [s.get("symptom") for s in manual.get("troubleshooting", [])]
-        
+
         user_prompt = f"""covered_symptoms: {json.dumps(covered_symptoms, ensure_ascii=False)}
 transcript: "{user_input}"
 user_language: "{self.language}"
@@ -181,7 +245,6 @@ user_language: "{self.language}"
         self.symptom_data = result
         self.symptom_text = user_input
 
-        # Check safety critical
         if result.get("is_safety_critical"):
             self.state = "escalated"
             return self.escalate_to_mechanic(reason="Safety critical hazard detected in complaint (smoke/sparks/burn).")
@@ -189,8 +252,7 @@ user_language: "{self.language}"
         if result.get("matched") and result.get("symptom_id"):
             self.state = "diagnosis_loop"
             return self.diagnosis_turn()
-        
-        # Grounding fallback: match keywords against covered troubleshooting table
+
         lower_input = user_input.lower()
         matched_entry = None
         for t in manual.get("troubleshooting", []):
@@ -217,29 +279,28 @@ user_language: "{self.language}"
             self.symptom_data = {"matched": True, "symptom_id": matched_entry["symptom"]}
             self.state = "diagnosis_loop"
             return self.diagnosis_turn()
-        else:
-            # Not directly matched, offer candidates
-            candidates = result.get("candidates", [])
-            candidate_text = " / ".join(candidates[:2]) if candidates else "fault"
-            if self.language == "en-IN":
-                spoken = f"Is the problem one of these: {candidate_text}? Or please explain in more detail."
-            elif self.language == "ta-IN":
-                spoken = f"இதில் ஏதேனும் பிரச்சனை உள்ளதா: {candidate_text}? அல்லது விளக்கமாக சொல்லுங்கள்."
-            elif self.language == "te-IN":
-                spoken = f"ఇందులో ఏదైనా సమస్య ఉందా: {candidate_text}? లేదా వివరంగా చెప్పండి."
-            else:
-                spoken = f"क्या इनमें से कोई समस्या है: {candidate_text}? या विस्तार से बताएं।"
 
-            audio_path, _ = synthesize_speech(spoken, language_code=self.language)
-            self.last_spoken = spoken
-            self.last_audio_path = str(audio_path)
-            return {
-                "state": self.state,
-                "matched": False,
-                "spoken": spoken,
-                "audio_path": str(audio_path),
-                "candidates": candidates
-            }
+        candidates = result.get("candidates", [])
+        candidate_text = " / ".join(candidates[:2]) if candidates else "fault"
+        if self.language == "en-IN":
+            spoken = f"Is the problem one of these: {candidate_text}? Or please explain in more detail."
+        elif self.language == "ta-IN":
+            spoken = f"இதில் ஏதேனும் பிரச்சனை உள்ளதா: {candidate_text}? அல்லது விளக்கமாக சொல்லுங்கள்."
+        elif self.language == "te-IN":
+            spoken = f"ఇందులో ఏదైనా సమస్య ఉందా: {candidate_text}? లేదా వివరంగా చెప్పండి."
+        else:
+            spoken = f"क्या इनमें से कोई समस्या है: {candidate_text}? या विस्तार से बताएं।"
+
+        audio_path, b64_audio = self._speak(spoken)
+        return {
+            "state": self.state,
+            "matched": False,
+            "spoken": spoken,
+            "audio_path": audio_path,
+            "audio_base64": b64_audio,
+            "candidates": candidates,
+            "language": self.language,
+        }
 
     def diagnosis_turn(self, user_answer: Optional[str] = None) -> Dict[str, Any]:
         """Component 3d: Diagnosis tree traversal."""
@@ -249,8 +310,7 @@ user_language: "{self.language}"
 
         manual = self.kb.get_manual(self.manual_id)
         troubleshooting = manual.get("troubleshooting", [])
-        
-        # Filter troubleshooting candidates
+
         matched_sym = self.symptom_data.get("symptom_id") if self.symptom_data else None
         candidates = []
         for t in troubleshooting:
@@ -271,15 +331,14 @@ register: "{self.register}"
 
         if action == "escalate" or result.get("escalate"):
             return self.escalate_to_mechanic(reason="Diagnosis tree escalated or issue requires technician.")
-        
-        # Commit to procedure if action is commit or after asking questions
+
         if action == "commit" or len(self.asked_questions) >= 2:
             proc_id = result.get("procedure_id")
             proc = self.kb.find_procedure(self.manual_id, proc_id) if proc_id else None
             if not proc and candidates and candidates[0].get("procedure_ids"):
                 proc_id = candidates[0]["procedure_ids"][0]
                 proc = self.kb.find_procedure(self.manual_id, proc_id)
-            
+
             if proc:
                 self.active_procedure = proc
                 self.current_step_idx = 0
@@ -289,7 +348,6 @@ register: "{self.register}"
             elif action == "commit":
                 return self.escalate_to_mechanic(reason="Procedure not found in manual.")
 
-        # Action is "ask"
         if self.language == "en-IN":
             default_q = "Is the motor making any humming sound or vibrating?"
         elif self.language == "ta-IN":
@@ -301,16 +359,16 @@ register: "{self.register}"
 
         question = result.get("question") or default_q
         self.asked_questions.append({"q": question, "a": ""})
-        audio_path, _ = synthesize_speech(question, language_code=self.language)
-        self.last_spoken = question
-        self.last_audio_path = str(audio_path)
-        
+        audio_path, b64_audio = self._speak(question)
+
         return {
             "state": self.state,
             "action": "ask",
             "question": question,
             "spoken": question,
-            "audio_path": str(audio_path)
+            "audio_path": audio_path,
+            "audio_base64": b64_audio,
+            "language": self.language,
         }
 
     def procedure_step_turn(self, user_feedback: Optional[str] = None, mode: str = "normal") -> Dict[str, Any]:
@@ -324,7 +382,6 @@ register: "{self.register}"
         steps = self.active_procedure.get("steps", [])
         if user_feedback:
             fb = user_feedback.lower().strip()
-            # Multilingual feedback matching (English, Telugu, Tamil, Hindi)
             if any(w in fb for w in ["slower", "slow", "धीरे", "dheere", "மெதுவாக", "methuvaga", "నెమ్మదిగా", "nemmadiga"]):
                 mode = "slower"
             elif any(w in fb for w in ["repeat", "again", "फिर से", "phir se", "dobara", "दोबारा", "மீண்டும்", "meendum", "మళ్లీ", "malli"]):
@@ -359,12 +416,14 @@ register: "{self.register}"
             else:
                 concl = "बहुत बढ़िया! मरम्मत का यह काम पूरा हो गया है। क्या मशीन अब सही चल रही है?"
 
-            audio_path, _ = synthesize_speech(concl, language_code=self.language)
+            audio_path, b64_audio = self._speak(concl)
             return {
                 "state": "completed",
                 "spoken": concl,
-                "audio_path": str(audio_path),
-                "is_last_step": True
+                "audio_path": audio_path,
+                "audio_base64": b64_audio,
+                "is_last_step": True,
+                "language": self.language,
             }
 
         step = steps[self.current_step_idx]
@@ -376,7 +435,7 @@ step_text: "{step.get('text')}"
 user_language: "{self.language}"
 """
         safety_res = self._call_llm(SAFETY_CHECKER_SYSTEM, safety_input, model=REASONING_MODEL)
-        
+
         if safety_res.get("forbidden"):
             return self.escalate_to_mechanic(reason=f"Safety violation: {safety_res.get('reason')}")
 
@@ -405,10 +464,7 @@ glossary: {json.dumps(self.kb.get_glossary(), ensure_ascii=False)}
 
         combined_spoken = f"{warning_to_speak} {spoken_step}".strip()
         pace = 0.75 if mode == "slower" else 0.9
-        audio_path, _ = synthesize_speech(combined_spoken, language_code=self.language, pace=pace)
-
-        self.last_spoken = combined_spoken
-        self.last_audio_path = str(audio_path)
+        audio_path, b64_audio = self._speak(combined_spoken, pace=pace)
 
         return {
             "state": "procedure_steps",
@@ -419,9 +475,11 @@ glossary: {json.dumps(self.kb.get_glossary(), ensure_ascii=False)}
             "original_step": step.get("text"),
             "warning": warning_to_speak,
             "spoken": combined_spoken,
-            "audio_path": str(audio_path),
+            "audio_path": audio_path,
+            "audio_base64": b64_audio,
             "hazard": self.active_procedure.get("hazard", "none"),
-            "mode": mode
+            "mode": mode,
+            "language": self.language,
         }
 
     def escalate_to_mechanic(self, reason: str = "") -> Dict[str, Any]:
@@ -429,7 +487,7 @@ glossary: {json.dumps(self.kb.get_glossary(), ensure_ascii=False)}
         self.state = "escalated"
         manual = self.kb.get_manual(self.manual_id) if self.manual_id else {}
         machine_name = manual.get("model_info", {}).get("model", "Water Pump")
-        
+
         user_prompt = f"""machine: "{machine_name}"
 symptom: "{self.symptom_text}"
 questions_asked_and_answers: {json.dumps(self.asked_questions, ensure_ascii=False)}
@@ -437,6 +495,8 @@ procedures_attempted: {json.dumps(self.attempted_procedures, ensure_ascii=False)
 reason_stopped: "{reason}"
 user_language: "{self.language}"
 """
+        summary_res = self._call_llm(MECHANIC_SUMMARY_SYSTEM, user_prompt, model=REASONING_MODEL)
+
         if self.language == "en-IN":
             default_spoken = "It is necessary to call a qualified technician for this issue."
         elif self.language == "ta-IN":
@@ -449,17 +509,16 @@ user_language: "{self.language}"
         spoken = summary_res.get("spoken") or default_spoken
         text_for_mechanic = summary_res.get("text_for_mechanic", reason)
 
-        audio_path, _ = synthesize_speech(spoken, language_code=self.language)
-        self.last_spoken = spoken
-        self.last_audio_path = str(audio_path)
+        audio_path, b64_audio = self._speak(spoken)
 
         return {
             "state": "escalated",
             "reason": reason,
             "spoken": spoken,
             "text_for_mechanic": text_for_mechanic,
-            "audio_path": str(audio_path),
-            "language": self.language
+            "audio_path": audio_path,
+            "audio_base64": b64_audio,
+            "language": self.language,
         }
 
     def handle_turn(self, user_input: str) -> Dict[str, Any]:
@@ -477,7 +536,6 @@ user_language: "{self.language}"
         elif self.state == "procedure_steps":
             return self.procedure_step_turn(user_feedback=user_input)
         elif self.state in ["escalated", "completed"]:
-            # If user wants to reset or ask something new
             self.reset()
             return self.identify_machine(user_input)
 
@@ -490,4 +548,4 @@ user_language: "{self.language}"
         else:
             unknown = "मुझे समझ नहीं आया, कृपया दोबारा बताएं।"
 
-        return {"state": self.state, "spoken": unknown}
+        return {"state": self.state, "spoken": unknown, "language": self.language}
