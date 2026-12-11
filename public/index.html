@@ -3,21 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mistri — Multilingual Machine Repair Assistant</title>
+  <title>Mistri - Multilingual Indian Machine Repair Assistant</title>
   <style>
     :root {
-      --bg: #f6f7fb;
-      --card: #ffffff;
-      --border: #e2e6ef;
-      --text: #161b26;
-      --muted: #5a6478;
-      --primary: #ea580c;
-      --primary-hover: #c2410c;
-      --warn-bg: #fff7ed;
-      --warn-border: #fb923c;
-      --user-bg: #1e293b;
-      --bot-bg: #f1f5f9;
-      --danger: #dc2626;
+      --bg: #0b0f19;
+      --panel: #111827;
+      --surface: #1f2937;
+      --surface-hover: #374151;
+      --border: #2e3748;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --indigo: #5b5bf6;
+      --indigo-hover: #4f46e5;
+      --badge-bg: #5b5bf6;
+      --warn-bg: #451a03;
+      --warn-border: #f59e0b;
+      --danger: #ef4444;
     }
     * { box-sizing: border-box; }
     body {
@@ -28,22 +29,57 @@
       line-height: 1.5;
     }
     .container {
-      max-width: 920px;
+      max-width: 960px;
       margin: 0 auto;
-      padding: 18px 16px 32px;
+      padding: 20px 16px 36px;
     }
     header {
-      text-align: center;
       margin-bottom: 16px;
     }
     header h1 {
       margin: 0 0 6px;
-      font-size: 1.65rem;
+      font-size: 1.7rem;
+      font-weight: 700;
+      color: #ffffff;
     }
-    header p {
+    header .subtitle {
+      margin: 0 0 6px;
+      font-size: 1.02rem;
+      font-weight: 600;
+      color: #e5e7eb;
+    }
+    header .models {
       margin: 0;
-      color: var(--muted);
-      font-size: 0.92rem;
+      font-size: 0.9rem;
+      font-style: italic;
+      color: #d1d5db;
+    }
+    code {
+      font-style: normal;
+      background: #1f2937;
+      border: 1px solid #374151;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.84rem;
+      color: #e5e7eb;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .pill-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--badge-bg);
+      color: #ffffff;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
     }
     .controls {
       display: grid;
@@ -51,74 +87,70 @@
       gap: 12px;
       margin-bottom: 12px;
     }
-    @media (max-width: 640px) {
+    @media (max-width: 680px) {
       .controls { grid-template-columns: 1fr; }
-    }
-    .field label {
-      display: block;
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 4px;
     }
     select, input[type="text"] {
       width: 100%;
       padding: 10px 12px;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 8px;
       font-size: 0.95rem;
-      background: var(--card);
+      background: var(--surface);
       color: var(--text);
+      outline: none;
+    }
+    select:focus, input[type="text"]:focus {
+      border-color: var(--indigo);
     }
     .status-bar {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-bottom: 12px;
+      font-size: 0.9rem;
+      color: #d1d5db;
+      margin: 10px 2px 12px;
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
     }
+    .loading-text {
+      color: #93c5fd;
+      font-weight: 600;
+    }
+    .chat-card {
+      margin-bottom: 12px;
+    }
     .chat-box {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      height: 410px;
+      height: 360px;
       overflow-y: auto;
-      padding: 16px;
+      padding: 8px 4px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      margin-bottom: 12px;
+      gap: 10px;
     }
     .msg {
       max-width: 85%;
-      padding: 11px 14px;
-      border-radius: 14px;
+      padding: 10px 14px;
+      border-radius: 10px;
       white-space: pre-wrap;
       word-wrap: break-word;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
     }
     .msg.user {
       align-self: flex-end;
-      background: var(--user-bg);
-      color: #fff;
-      border-bottom-right-radius: 4px;
+      background: #312e81;
+      border: 1px solid #4f46e5;
+      color: #ffffff;
     }
     .msg.assistant {
       align-self: flex-start;
-      background: var(--bot-bg);
-      color: var(--text);
-      border-bottom-left-radius: 4px;
+      background: #1a2234;
+      border: 1px solid #334155;
+      color: #f3f4f6;
     }
     .step-badge {
       display: inline-block;
-      background: #e0f2fe;
-      color: #0369a1;
+      background: #1e3a8a;
+      color: #bfdbfe;
       font-size: 0.78rem;
       font-weight: 700;
       padding: 2px 8px;
@@ -133,87 +165,93 @@
       margin-bottom: 8px;
       font-weight: 600;
       font-size: 0.88rem;
+      color: #fde68a;
     }
     .mechanic-box {
-      background: #f8fafc;
-      border: 1px dashed #94a3b8;
+      background: #0f172a;
+      border: 1px dashed #64748b;
       padding: 8px 10px;
       border-radius: 8px;
       margin-top: 8px;
       font-size: 0.85rem;
+      color: #e2e8f0;
     }
-    .audio-bar {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 14px;
+    .audio-card {
       margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .audio-bar span {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--muted);
     }
     audio {
-      flex: 1;
-      min-width: 220px;
-      height: 36px;
+      width: 100%;
+      height: 40px;
+      border-radius: 8px;
+      color-scheme: dark;
     }
-    .input-row {
+    .input-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 720px) {
+      .input-grid { grid-template-columns: 1fr; }
+    }
+    .mic-controls {
       display: flex;
       gap: 8px;
-      margin-bottom: 10px;
+      align-items: center;
+      flex-wrap: wrap;
     }
-    .input-row input { flex: 1; }
     button {
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      border: 1px solid #374151;
+      border-radius: 8px;
       padding: 10px 14px;
       font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
-      background: var(--card);
+      background: var(--surface);
       color: var(--text);
       transition: background 0.15s ease, opacity 0.15s ease;
     }
-    button:hover:not(:disabled) { background: #eef1f7; }
+    button:hover:not(:disabled) { background: var(--surface-hover); }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.primary {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
+      background: var(--indigo);
+      border-color: var(--indigo);
+      color: #ffffff;
     }
-    button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+    button.primary:hover:not(:disabled) { background: var(--indigo-hover); }
     button.recording {
       background: var(--danger);
       border-color: var(--danger);
-      color: #fff;
-    }
-    button.reset {
-      color: var(--danger);
-      border-color: #fecaca;
+      color: #ffffff;
     }
     .quick-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 760px) {
+      .quick-actions { grid-template-columns: repeat(2, 1fr); }
+    }
+    .quick-actions button {
+      min-height: 54px;
+      line-height: 1.25;
+      padding: 8px 10px;
     }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>🛠️ Mistri — Multilingual Repair Assistant</h1>
-      <p>English · తెలుగు (Telugu) · हिन्दी (Hindi) · தமிழ் (Tamil) — Powered by Sarvam AI</p>
+      <h1>🛠️ Mistri - Multilingual Indian Machine Repair Assistant</h1>
+      <p class="subtitle">Supported Languages: English, తెలుగు (Telugu), हिन्दी (Hindi), தமிழ் (Tamil)</p>
+      <p class="models">
+        Powered by Sarvam AI: <code>sarvam-105b</code> (Reasoning), <code>bulbul:v4-flash</code> (Voice), <code>saaras:v4</code> (Speech Recognition)
+      </p>
     </header>
 
     <div class="controls">
-      <div class="field">
-        <label for="langSelect">🌐 Language / భాష / भाषा / மொழி</label>
+      <div class="card">
+        <div class="pill-label">🌐 Language / భాష / மொழி / भाषा</div>
         <select id="langSelect">
           <option value="en-IN" selected>English (Indian)</option>
           <option value="te-IN">Telugu (తెలుగు)</option>
@@ -221,10 +259,10 @@
           <option value="ta-IN">Tamil (தமிழ்)</option>
         </select>
       </div>
-      <div class="field">
-        <label for="registerSelect">Register / శైలి / शैली / நடை</label>
+      <div class="card">
+        <div class="pill-label">Register / శైలి / நடை / शैली</div>
         <select id="registerSelect">
-          <option value="colloquial village-style" selected>Village Colloquial (వాడుక భాష / देहाती / பேச்சு வழக்கு)</option>
+          <option value="colloquial village-style" selected>Village Colloquial (వాడుక భాష / பேச்சு வழக்கு / देहाती)</option>
           <option value="standard conversational">Standard Conversational</option>
           <option value="simple technical">Simple Technical</option>
         </select>
@@ -232,32 +270,45 @@
     </div>
 
     <div class="status-bar">
-      <span id="statusText">State: idle | Catalog: kirloskar-1hp</span>
-      <span id="loadingIndicator"></span>
+      <span id="statusText">Status: Ready | Machine: kirloskar-1hp, bajaj-cooler, crompton-mixer</span>
+      <span id="loadingIndicator" class="loading-text"></span>
     </div>
 
-    <div id="chatBox" class="chat-box"></div>
+    <div class="card chat-card">
+      <div class="pill-label">💬 Mistri Conversation / సంభాషణ / உரையாடல் / बातचीत</div>
+      <div id="chatBox" class="chat-box"></div>
+    </div>
 
-    <div class="audio-bar">
-      <span>🔊 Mistri Voice</span>
+    <div class="card audio-card">
+      <div class="pill-label">🔊 Mistri Spoken Voice (Bulbul TTS)</div>
       <audio id="audioPlayer" controls autoplay></audio>
     </div>
 
-    <div class="input-row">
-      <input
-        id="msgInput"
-        type="text"
-        placeholder="e.g. My Kirloskar 1 HP water pump is running but no water is coming out..."
-      />
-      <button id="micBtn" type="button" title="Speak with microphone">🎤 Speak</button>
-      <button id="sendBtn" type="button" class="primary">Send</button>
+    <div class="input-grid">
+      <div class="card">
+        <div class="pill-label">Enter fault or symptom / సమస్యను నమోదు చేయండి / பிரச்சனை / समस्या</div>
+        <input
+          id="msgInput"
+          type="text"
+          placeholder="e.g. My Kirloskar water pump is running but no water is coming out..."
+        />
+      </div>
+      <div class="card">
+        <div class="pill-label">🎤 Speak (Saaras ASR)</div>
+        <div class="mic-controls">
+          <button id="micBtn" type="button">🟣 Record</button>
+          <button id="uploadBtn" type="button">📤 Upload Audio</button>
+          <input id="audioFileInput" type="file" accept="audio/*" style="display: none;" />
+        </div>
+      </div>
     </div>
 
     <div class="quick-actions">
-      <button type="button" data-quick="done, next step">✅ Next Step / అయిపోయింది / हो गया / முடிந்தது</button>
-      <button type="button" data-quick="explain differently, use simple analogy">💡 Explain Differently</button>
-      <button type="button" data-quick="speak slower">🐢 Slower</button>
-      <button id="resetBtn" type="button" class="reset">🔄 Reset</button>
+      <button id="sendBtn" type="button" class="primary">Send / పంపు / அனுப்பு / भेजें</button>
+      <button type="button" data-quick="done, next step">Next Step / అయిపోయింది / முடிந்தது / हो गया</button>
+      <button type="button" data-quick="explain differently, use simple analogy">Explain Differently / వేరే విధంగా / வேற மாதிரி / अलग तरीके से</button>
+      <button type="button" data-quick="speak slower">Slower / నెమ్మదిగా / மெதுவாக / धीरे</button>
+      <button id="resetBtn" type="button">Reset / రీసెట్ / மீட்டமை / नया शुरू करें</button>
     </div>
   </div>
 
@@ -275,6 +326,8 @@
     const msgInput = document.getElementById("msgInput");
     const sendBtn = document.getElementById("sendBtn");
     const micBtn = document.getElementById("micBtn");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const audioFileInput = document.getElementById("audioFileInput");
     const resetBtn = document.getElementById("resetBtn");
     const audioPlayer = document.getElementById("audioPlayer");
     const statusText = document.getElementById("statusText");
@@ -337,7 +390,7 @@
       sessionState = null;
       const lang = langSelect.value;
       appendMessage("assistant", { spoken: WELCOME[lang] || WELCOME["en-IN"] });
-      statusText.textContent = `State: idle | Lang: ${lang}`;
+      statusText.textContent = `Status: Ready | Machine: kirloskar-1hp, bajaj-cooler, crompton-mixer`;
 
       if (!withAudio) return;
       try {
@@ -402,12 +455,34 @@
       }
     }
 
+    async function transcribeBlob(blob, filename) {
+      const form = new FormData();
+      form.append("file", blob, filename);
+      form.append("language", langSelect.value);
+      form.append("manual_id", (sessionState && sessionState.manual_id) || "kirloskar-1hp");
+
+      setBusy(true, "Transcribing with Saaras v4...");
+      try {
+        const res = await fetch("/api/transcribe", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Transcription failed");
+        if (data.transcript) {
+          await sendMessage(data.transcript);
+        } else {
+          setBusy(false);
+        }
+      } catch (err) {
+        appendMessage("assistant", { spoken: `Speech recognition error: ${err.message}` });
+        setBusy(false);
+      }
+    }
+
     async function toggleMic() {
       if (isRecording && mediaRecorder) {
         mediaRecorder.stop();
         isRecording = false;
         micBtn.classList.remove("recording");
-        micBtn.textContent = "🎤 Speak";
+        micBtn.textContent = "🟣 Record";
         return;
       }
 
@@ -428,23 +503,7 @@
         mediaRecorder.onstop = async () => {
           stream.getTracks().forEach((t) => t.stop());
           const blob = new Blob(audioChunks, { type: "audio/webm" });
-          const form = new FormData();
-          form.append("file", blob, "recording.webm");
-          form.append("language", langSelect.value);
-          form.append("manual_id", (sessionState && sessionState.manual_id) || "kirloskar-1hp");
-
-          setBusy(true, "Transcribing with Saaras v4...");
-          try {
-            const res = await fetch("/api/transcribe", { method: "POST", body: form });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.detail || "Transcription failed");
-            if (data.transcript) {
-              await sendMessage(data.transcript);
-            }
-          } catch (err) {
-            appendMessage("assistant", { spoken: `Speech recognition error: ${err.message}` });
-            setBusy(false);
-          }
+          await transcribeBlob(blob, "recording.webm");
         };
 
         mediaRecorder.start();
@@ -455,6 +514,14 @@
         alert(`Microphone access denied or unavailable: ${err.message}`);
       }
     }
+
+    uploadBtn.addEventListener("click", () => audioFileInput.click());
+    audioFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      await transcribeBlob(file, file.name);
+      audioFileInput.value = "";
+    });
 
     sendBtn.addEventListener("click", () => sendMessage());
     msgInput.addEventListener("keydown", (e) => {
@@ -468,7 +535,6 @@
       btn.addEventListener("click", () => sendMessage(btn.getAttribute("data-quick")));
     });
 
-    // Initial welcome text without blocking on audio
     resetConversation(false);
   </script>
 </body>
